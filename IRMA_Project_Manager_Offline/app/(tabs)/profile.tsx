@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, TextInput, TouchableOpacity, StyleSheet, ScrollView, Modal, FlatList, ActivityIndicator, Alert } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as SQLite from 'expo-sqlite';
 import * as SecureStore from 'expo-secure-store';
 import * as Updates from 'expo-updates';
@@ -12,6 +13,7 @@ import { registerAndSavePushToken, sendTestNotification } from '../../utils/push
 
 export default function ProfileTab() {
   const store = useUserStore();
+  const insets = useSafeAreaInsets();
   const sqlDb = SQLite.useSQLiteContext();
 
   const [loading, setLoading] = useState(true);
@@ -165,7 +167,7 @@ export default function ProfileTab() {
   if (loading) return <View style={styles.center}><ActivityIndicator size="large" color="#2563EB" /></View>;
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={{ padding: 20, paddingTop: 60, paddingBottom: 60 }}>
+    <ScrollView style={styles.container} contentContainerStyle={{ padding: 20, paddingTop: Math.max(insets.top, 8) + 8, paddingBottom: 40 }}>
       <View style={styles.header}>
         <Text style={styles.title}>User Profile</Text>
         <TouchableOpacity

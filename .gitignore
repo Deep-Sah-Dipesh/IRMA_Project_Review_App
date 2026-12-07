@@ -148,4 +148,18 @@ letter_template.py
 *.xlsx
 *.png
 *.html
+
 *.md
+
+# ignore plan of action documentss
+/PLAN
+/Workflow
+
+# Node
+node_modules/
+
+# Expo
+.expo/
+
+# TypeScript
+*.tsbuildinfo

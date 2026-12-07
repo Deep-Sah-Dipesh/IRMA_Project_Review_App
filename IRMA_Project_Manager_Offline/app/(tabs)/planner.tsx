@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { View, Text, TouchableOpacity, FlatList, TextInput, StyleSheet, Keyboard, Modal, TouchableWithoutFeedback, Linking, Alert } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as SQLite from 'expo-sqlite';
 import * as FileSystem from 'expo-file-system/legacy';
 import { Ionicons } from '@expo/vector-icons';
@@ -10,7 +11,7 @@ import { doc, getDoc } from 'firebase/firestore';
 import { db as firestoreDb } from '../../utils/firebaseConfig';
 import { useUserStore } from '../../store/userStore';
 import { getActiveUserId } from '../../utils/userSession';
-import { getQuarterStr, getQuarterFromYYYYMMDD } from '../../utils/period';
+import { getQuarterStr, getQuarterFromYYYYMMDD, getCurrentTrimesterFilter, getTrimesterLabel } from '../../utils/period';
 
 const getFolderName = (pId: string, tId: string) => {
   return `${pId}_${tId || 'UNKNOWN_TENDER'}`.replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -52,7 +53,7 @@ const scanForKmls = async (userId: string) => {
   return kmlSet;
 };
 
-const PlannerCard = React.memo(({ item, hasKml, isVisited, isPlanned, activeTab, onPressCard, onTogglePlan, onOpenKml }: any) => {
+const PlannerCard = React.memo(function PlannerCard({ item, hasKml, isVisited, isPlanned, activeTab, onPressCard, onTogglePlan, onOpenKml }: any) {
   const hasMapPin = !!(item.latitude && item.longitude);
   const hasBoth = hasMapPin && hasKml;
 
@@ -145,8 +146,9 @@ const PlannerCard = React.memo(({ item, hasKml, isVisited, isPlanned, activeTab,
 
 export default function PlannerTab() {
   const store = useUserStore();
+  const insets = useSafeAreaInsets();
   const db = SQLite.useSQLiteContext();
-  const router = useRouter(); 
+  const router = useRouter();
   
   const [activeTab, setActiveTab] = useState<'pending' | 'planning'>('pending');
   const [district, setDistrict] = useState('');
@@ -311,13 +313,15 @@ export default function PlannerTab() {
     if (activeTab === 'pending') {
       setCollapsedPendingUlbs(prev => {
         const newSet = new Set(prev);
-        newSet.has(ulbName) ? newSet.delete(ulbName) : newSet.add(ulbName);
+        if (newSet.has(ulbName)) newSet.delete(ulbName);
+        else newSet.add(ulbName);
         return newSet;
       });
     } else {
       setExpandedPlanningUlbs(prev => {
         const newSet = new Set(prev);
-        newSet.has(ulbName) ? newSet.delete(ulbName) : newSet.add(ulbName);
+        if (newSet.has(ulbName)) newSet.delete(ulbName);
+        else newSet.add(ulbName);
         return newSet;
       });
     }
@@ -496,18 +500,8 @@ export default function PlannerTab() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: Math.max(insets.top, 8) + 6 }]}>
         <Text style={styles.title} numberOfLines={1}>Field Visit Planner</Text>
-        <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 10, flexWrap: 'wrap', gap: 8 }}>
-          <View style={styles.trimesterBadge}>
-             <Ionicons name="calendar-outline" size={13} color="#1D4ED8" style={{ marginRight: 4 }} />
-             <Text style={styles.trimesterText}>Current Trimester: {getQuarterStr()}</Text>
-          </View>
-          <View style={styles.locationBadge}>
-             <Ionicons name="location" size={12} color="#2563EB" style={{ marginRight: 2 }} />
-             <Text style={styles.locationText}>{store.selectedState}</Text>
-          </View>
-        </View>
       </View>
 
       <View style={styles.tabContainer}>
@@ -575,7 +569,15 @@ export default function PlannerTab() {
         initialNumToRender={8}
         maxToRenderPerBatch={10}
         windowSize={5}
-        contentContainerStyle={{ padding: 15, paddingBottom: 100 }}
+        contentContainerStyle={{ padding: 15, paddingBottom: 30 }}
+        ListHeaderComponent={
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 4 }}>
+            <View style={styles.trimesterBadge}>
+              <Ionicons name="calendar-outline" size={13} color="#1D4ED8" style={{ marginRight: 4 }} />
+              <Text style={styles.trimesterText}>Current Trimester: {getTrimesterLabel(getCurrentTrimesterFilter())} ({getQuarterStr()})</Text>
+            </View>
+          </View>
+        }
         ListEmptyComponent={
           <Text style={styles.emptyText}>
             {activeTab === 'pending' ? 'No pending visits.' : 'No projects match your search.'}
@@ -612,7 +614,7 @@ export default function PlannerTab() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#F8FAFC' },
-  header: { paddingHorizontal: 15, paddingTop: 60, paddingBottom: 15, backgroundColor: '#FFF', borderBottomWidth: 1, borderColor: '#E2E8F0' },
+  header: { paddingHorizontal: 16, paddingBottom: 10, backgroundColor: '#FFF', borderBottomWidth: 1, borderColor: '#E2E8F0' },
   title: { fontSize: 24, fontWeight: '900', color: '#1E293B' },
   trimesterBadge: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#EFF6FF', paddingHorizontal: 8, paddingVertical: 4, borderRadius: 6, borderWidth: 1, borderColor: '#BFDBFE' },
   trimesterText: { fontSize: 11, fontWeight: '700', color: '#1D4ED8' },

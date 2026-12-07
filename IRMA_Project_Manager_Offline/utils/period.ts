@@ -35,3 +35,60 @@ export const getQuarterFromYYYYMMDD = (ymd: string) => {
   const q = Math.floor((m - 1) / 3) + 1;
   return `${y}-Q${q}`;
 };
+
+export type TrimesterFilter = 'ALL' | 'Q1' | 'Q2' | 'Q3' | 'Q4';
+
+export const TRIMESTER_OPTIONS: { key: TrimesterFilter; label: string }[] = [
+  { key: 'Q1', label: 'Q1 (Jan-Mar)' },
+  { key: 'Q2', label: 'Q2 (Apr-Jun)' },
+  { key: 'Q3', label: 'Q3 (Jul-Sep)' },
+  { key: 'Q4', label: 'Q4 (Oct-Dec)' },
+  { key: 'ALL', label: 'All (Jan-Dec)' },
+];
+
+export const getCurrentTrimesterFilter = (date: Date = new Date()): TrimesterFilter => {
+  return `Q${quarterOf(date)}` as TrimesterFilter;
+};
+
+export const getTrimesterLabel = (filter: TrimesterFilter): string => {
+  return TRIMESTER_OPTIONS.find(o => o.key === filter)?.label || filter;
+};
+
+export const QUARTER_OPTIONS: { key: Quarter; label: string }[] = [
+  { key: 1, label: 'Q1 (Jan-Mar)' },
+  { key: 2, label: 'Q2 (Apr-Jun)' },
+  { key: 3, label: 'Q3 (Jul-Sep)' },
+  { key: 4, label: 'Q4 (Oct-Dec)' },
+];
+
+export const getQuarterLabel = (q: Quarter): string => {
+  return QUARTER_OPTIONS.find(o => o.key === q)?.label || `Q${q}`;
+};
+
+export const formatSelectedQuartersLabel = (selected: Set<Quarter>): string => {
+  if (selected.size === 4) return 'All (Jan-Dec)';
+  if (selected.size === 1) {
+    const [only] = Array.from(selected);
+    return getQuarterLabel(only);
+  }
+  return Array.from(selected)
+    .sort((a, b) => a - b)
+    .map(q => `Q${q}`)
+    .join(', ');
+};
+
+export const isIsoDateInQuarters = (
+  isoDate: string,
+  selected: Set<Quarter>,
+  year: number = new Date().getFullYear()
+): boolean => {
+  if (selected.size === 4) return true;
+  if (!isoDate || isoDate === 'Unknown') return false;
+  const parts = isoDate.split('-');
+  if (parts.length !== 3) return false;
+  const y = parseInt(parts[0], 10);
+  const m = parseInt(parts[1], 10);
+  if (isNaN(y) || isNaN(m) || y !== year) return false;
+  const q = (Math.floor((m - 1) / 3) + 1) as Quarter;
+  return selected.has(q);
+};

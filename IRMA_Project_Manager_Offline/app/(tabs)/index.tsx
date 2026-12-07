@@ -3,6 +3,7 @@ import { View, Text, FlatList, TextInput, StyleSheet, TouchableOpacity, ScrollVi
 import * as SQLite from 'expo-sqlite';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useFocusEffect } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Linking from 'expo-linking';
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -77,7 +78,7 @@ const getFolderName = (pId: string, tId: string) => {
   return `${pId}_${tId || 'UNKNOWN_TENDER'}`.replace(/[^a-zA-Z0-9_-]/g, '_');
 };
 
-const TenderCard = React.memo(({ item, onPress, hasKml, isVisited, isPlanned, onOpenKml }: { item: Tender, onPress: (pId: string, tId: string) => void, hasKml: boolean, isVisited: boolean, isPlanned: boolean, onOpenKml: (pId: string, tId: string) => void }) => {
+const TenderCard = React.memo(function TenderCard({ item, onPress, hasKml, isVisited, isPlanned, onOpenKml }: { item: Tender, onPress: (pId: string, tId: string) => void, hasKml: boolean, isVisited: boolean, isPlanned: boolean, onOpenKml: (pId: string, tId: string) => void }) {
   const hasMapPin = !!(item.latitude && item.longitude);
   const hasBoth = hasMapPin && hasKml;
 
@@ -128,6 +129,7 @@ const TenderCard = React.memo(({ item, onPress, hasKml, isVisited, isPlanned, on
 
 export default function ProjectsTab() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const db = SQLite.useSQLiteContext();
   const store = useUserStore();
   
@@ -403,12 +405,13 @@ export default function ProjectsTab() {
 
   return (
     <View style={globalStyles.container}>
-      <View style={styles.header}>
+      <View style={[styles.header, { paddingTop: Math.max(insets.top, 8) + 6 }]}>
         <View style={styles.headerRow}>
           <Text style={styles.title} numberOfLines={1}>Projects</Text>
           <View style={styles.headerControls}>
-            <TouchableOpacity onPress={() => setIsSearchActive(!isSearchActive)} style={[styles.searchIconBtn, { paddingHorizontal: 12 }]}>
-              <Ionicons name="search" size={18} color="#1E293B" />
+            <TouchableOpacity onPress={() => setIsSearchActive(!isSearchActive)} style={styles.searchIconBtn}>
+              <Ionicons name="search" size={16} color="#1E293B" />
+              <Text style={[styles.sortBtnText, { color: '#1E293B' }]}>Search</Text>
             </TouchableOpacity>
             
             <TouchableOpacity 
@@ -452,21 +455,6 @@ export default function ProjectsTab() {
         )}
       </View>
 
-      <View style={styles.filterBar}>
-        <ScrollView ref={filterScrollRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 15 }}>
-          <FilterChip label={state || 'All States'} value={state} onPress={() => setActiveModal({ type: 'state', options: uniqueStates, title: 'Select State' })} />
-          <FilterChip label={district || (state ? 'All Districts' : 'District')} value={district} disabled={!state} onPress={() => setActiveModal({ type: 'district', options: uniqueDistricts, title: 'Select District' })} />
-          <FilterChip label={ulb || (state ? 'All ULBs' : 'ULB')} value={ulb} disabled={!state} onPress={() => setActiveModal({ type: 'ulb', options: uniqueUlbs, title: 'Select ULB' })} />
-          <FilterChip label={progressFilter || 'Progress Range'} value={progressFilter} onPress={() => setActiveModal({ type: 'progress', options: progressOptions, title: 'Filter by Progress' })} />
-          
-          {(state || district || ulb || progressFilter || search || sortBy) && (
-            <TouchableOpacity onPress={handleResetAll} style={styles.clearBtn}>
-              <Text style={{ color: '#EF4444', fontWeight: 'bold' }}>Reset All</Text>
-            </TouchableOpacity>
-          )}
-        </ScrollView>
-      </View>
-
       <FlatList 
         ref={flatListRef}
         data={filteredAndSortedTenders}
@@ -477,9 +465,28 @@ export default function ProjectsTab() {
         removeClippedSubviews={true}
         updateCellsBatchingPeriod={50}
         renderItem={renderItem}
+        ListHeaderComponent={
+          <View style={styles.filterBar}>
+            <ScrollView ref={filterScrollRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 15 }}>
+              <FilterChip label={state || 'All States'} value={state} onPress={() => setActiveModal({ type: 'state', options: uniqueStates, title: 'Select State' })} />
+              <FilterChip label={district || (state ? 'All Districts' : 'District')} value={district} disabled={!state} onPress={() => setActiveModal({ type: 'district', options: uniqueDistricts, title: 'Select District' })} />
+              <FilterChip label={ulb || (state ? 'All ULBs' : 'ULB')} value={ulb} disabled={!state} onPress={() => setActiveModal({ type: 'ulb', options: uniqueUlbs, title: 'Select ULB' })} />
+              <FilterChip label={progressFilter || 'Progress Range'} value={progressFilter} onPress={() => setActiveModal({ type: 'progress', options: progressOptions, title: 'Filter by Progress' })} />
+              
+              {(state || district || ulb || progressFilter || search || sortBy) && (
+                <TouchableOpacity onPress={handleResetAll} style={styles.clearBtn}>
+                  <Text style={{ color: '#EF4444', fontWeight: 'bold' }}>Reset All</Text>
+                </TouchableOpacity>
+              )}
+            </ScrollView>
+          </View>
+        }
         ListEmptyComponent={<Text style={styles.emptyText}>No projects match your current filters.</Text>}
-        contentContainerStyle={{ padding: 15, paddingBottom: 100 }}
-        onScroll={(e) => setShowScrollTop(e.nativeEvent.contentOffset.y > 300)}
+        contentContainerStyle={{ padding: 15, paddingTop: 0, paddingBottom: 30 }}
+        onScroll={(e) => {
+          const next = e.nativeEvent.contentOffset.y > 300;
+          setShowScrollTop(prev => (prev === next ? prev : next));
+        }}
         scrollEventThrottle={16}
       />
 
@@ -535,7 +542,7 @@ function FilterChip({ label, value, onPress, disabled }: any) {
 }
 
 const styles = StyleSheet.create({
-  header: { padding: 20, paddingTop: 60, backgroundColor: '#FFF' },
+  header: { paddingHorizontal: 16, paddingBottom: 10, backgroundColor: '#FFF', borderBottomWidth: 1, borderColor: '#F1F5F9' },
   headerRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   headerControls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', flexShrink: 0 },
   title: { fontSize: 24, fontWeight: '900', color: '#1E293B', flex: 1, paddingRight: 10 },
@@ -545,7 +552,7 @@ const styles = StyleSheet.create({
   sortBtnText: { fontSize: 13, color: '#475569', marginLeft: 4, fontWeight: '600', flexShrink: 1 },
   sortDirectionBtn: { backgroundColor: '#EFF6FF', paddingHorizontal: 8, paddingVertical: 8, borderTopRightRadius: 8, borderBottomRightRadius: 8, marginLeft: 2 },
   input: { marginLeft: 10, flex: 1, fontSize: 16 },
-  filterBar: { backgroundColor: '#FFF', paddingVertical: 12, borderBottomWidth: 1, borderColor: '#E2E8F0' },
+  filterBar: { backgroundColor: '#FFF', paddingVertical: 8, marginHorizontal: -15, marginBottom: 10, borderBottomWidth: 1, borderColor: '#E2E8F0' },
   filterChip: { flexDirection: 'row', alignItems: 'center', backgroundColor: '#EFF6FF', paddingHorizontal: 14, paddingVertical: 8, borderRadius: 20, marginRight: 10, borderWidth: 1, borderColor: '#BFDBFE' },
   filterText: { color: '#2563EB', fontWeight: '600', marginRight: 6, fontSize: 13 },
   clearBtn: { paddingHorizontal: 10, justifyContent: 'center', marginRight: 20 },

@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { View, Text, ActivityIndicator, Alert, StyleSheet, TouchableOpacity, LogBox } from 'react-native';
 import { Stack } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { SQLiteProvider } from 'expo-sqlite';
 import * as SplashScreen from 'expo-splash-screen';
 import * as SecureStore from 'expo-secure-store';
@@ -180,10 +182,11 @@ export default function RootLayout() {
   // Mounts the UpdateHandler at the root level so it overlays everything,
   // including AuthScreen and DatabaseLoadingScreen.
   return (
-    <>
+    <SafeAreaProvider>
+      <StatusBar style="dark" />
       <UpdateHandler />
       {mainContent}
-    </>
+    </SafeAreaProvider>
   );
 }
 
